@@ -1,0 +1,17 @@
+{
+  "totalValue": 733162.17,
+  "cashBalance": 50000.00,
+  "weightedRisk": 5.34,
+  "assets": [
+    { "ticker": "TSLA", "type": "Equity", "value": 7020.00, "risk": 1.60, "price": 175.50 },
+    { "ticker": "AAPL", "type": "Equity", "value": 27277.74, "risk": 1.20, "price": 182.50 },
+    { "ticker": "MSFT", "type": "Equity", "value": 27277.74, "risk": 0.90, "price": 415.00 },
+    { "ticker": "NVDA", "type": "Equity", "value": 18185.16, "risk": 1.75, "price": 920.00 },
+    { "ticker": "US10Y", "type": "Bond", "value": 368078.25, "risk": 7.87, "price": 96.50 },
+    { "ticker": "CORP_A", "type": "Bond", "value": 181313.34, "risk": 4.49, "price": 101.20 },
+    { "ticker": "BTC", "type": "Crypto", "value": 18185.16, "risk": 3.20, "price": 58000.00 },
+    { "ticker": "ETH", "type": "Crypto", "value": 9092.58, "risk": 5.10, "price": 3200.00 },
+    { "ticker": "GOLD", "type": "Commodity", "value": 17912.38, "risk": -0.01, "price": 2380.00 },
+    { "ticker": "WTI", "type": "Commodity", "value": 8819.80, "risk": -0.03, "price": 82.50 }
+  ]
+}
