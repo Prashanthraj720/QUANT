@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quant Alpha Fund — Portfolio Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:       #0a0c0f;
+    --bg2:      #0f1218;
+    --bg3:      #151a22;
+    --border:   #1e2530;
+    --border2:  #263040;
+    --text:     #d0dae8;
+    --text2:    #6a7f96;
+    --text3:    #3d5068;
+    --green:    #00e5a0;
+    --green2:   #00b87e;
+    --red:      #ff4d6a;
+    --amber:    #f5a623;
+    --blue:     #4fa3ff;
+    --purple:   #a78bfa;
+    --eq:       #00e5a0;
+    --bd:       #4fa3ff;
+    --cr:       #f5a623;
+    --co:       #a78bfa;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
+  body { min-height: 100vh; }
+
+  /* ── Scanline overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 1000;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+  }
+
+  /* ── Layout ── */
+  .shell { max-width: 1280px; margin: 0 auto; padding: 24px 24px 48px; }
+
+  /* ── Header ── */
+  header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .hdr-left { }
+  .fund-name { font-family: var(--mono); font-size: 22px; font-weight: 600; color: var(--green); letter-spacing: -0.5px; }
+  .fund-sub  { font-size: 12px; color: var(--text2); margin-top: 4px; font-family: var(--mono); }
+  .hdr-right { text-align: right; }
+  .live-badge { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--green); border: 1px solid var(--green2); border-radius: 4px; padding: 4px 10px; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .timestamp { font-family: var(--mono); font-size: 11px; color: var(--text3); margin-top: 8px; }
+
+  /* ── Metric strip ── */
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }
+  .metric { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; position: relative; overflow: hidden; transition: border-color 0.2s; }
+  .metric:hover { border-color: var(--border2); }
+  .metric::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .metric.m-green::before { background: var(--green); }
+  .metric.m-blue::before  { background: var(--blue); }
+  .metric.m-red::before   { background: var(--red); }
+  .metric.m-amber::before { background: var(--amber); }
+  .metric .lbl { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
+  .metric .val { font-family: var(--mono); font-size: 26px; font-weight: 600; color: var(--text); line-height: 1; }
+  .metric .sub { font-family: var(--mono); font-size: 11px; margin-top: 6px; }
+  .up  { color: var(--green); }
+  .dn  { color: var(--red); }
+  .neu { color: var(--text2); }
+
+  /* ── Main grid ── */
+  .main-grid { display: grid; grid-template-columns: 1fr 340px; gap: 12px; margin-bottom: 12px; }
+
+  /* ── Cards ── */
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+  .card-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .card-title { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text2); }
+  .card-tag { font-family: var(--mono); font-size: 10px; color: var(--text3); background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; }
+
+  /* ── Chart container ── */
+  .chart-wrap { position: relative; height: 220px; }
+
+  /* ── Returns chart tab bar ── */
+  .tab-bar { display: flex; gap: 4px; margin-bottom: 16px; }
+  .tab { font-family: var(--mono); font-size: 11px; color: var(--text3); padding: 4px 10px; border-radius: 4px; border: 1px solid transparent; cursor: pointer; transition: all 0.15s; }
+  .tab:hover { color: var(--text2); border-color: var(--border); }
+  .tab.active { color: var(--green); border-color: var(--green2); background: rgba(0,229,160,0.06); }
+
+  /* ── Allocation panel ── */
+  .alloc-list { }
+  .alloc-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .alloc-row:last-child { margin-bottom: 0; }
+  .al-label { font-family: var(--mono); font-size: 12px; color: var(--text); min-width: 90px; }
+  .al-bar-bg { flex: 1; height: 4px; background: var(--bg3); border-radius: 99px; overflow: hidden; }
+  .al-bar { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+  .al-pct { font-family: var(--mono); font-size: 12px; color: var(--text2); min-width: 36px; text-align: right; }
+
+  /* ── Donut ── */
+  .donut-section { display: flex; align-items: center; justify-content: center; margin: 18px 0 20px; }
+
+  /* ── Holdings table ── */
+  .holdings-card { margin-bottom: 12px; }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+  th { color: var(--text3); font-weight: 400; text-align: left; padding: 0 8px 12px 0; border-bottom: 1px solid var(--border); white-space: nowrap; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+  th:not(:first-child) { text-align: right; }
+  td { padding: 11px 8px 11px 0; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+  td:not(:first-child) { text-align: right; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.015); }
+  .tk { font-weight: 600; font-size: 12px; }
+  .tk-eq { color: var(--eq); }
+  .tk-bd { color: var(--bd); }
+  .tk-cr { color: var(--cr); }
+  .tk-co { color: var(--co); }
+  .asset-name { font-size: 11px; color: var(--text2); display: block; margin-top: 2px; font-family: var(--sans); }
+  .w-bar-bg { display: inline-block; width: 60px; height: 3px; background: var(--bg3); border-radius: 99px; vertical-align: middle; margin-right: 6px; }
+  .w-bar { height: 100%; border-radius: 99px; display: inline-block; }
+
+  /* ── Bottom grid ── */
+  .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* ── Risk metrics ── */
+  .risk-list { }
+  .risk-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .risk-row:last-child { border-bottom: none; }
+  .rk { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+  .rv { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--text); }
+  .rv-bar { display: flex; align-items: center; gap: 8px; }
+  .mini-bar-bg { width: 80px; height: 4px; background: var(--bg3); border-radius: 99px; }
+  .mini-bar    { height: 100%; border-radius: 99px; }
+
+  /* ── Price simulator ── */
+  .sim-intro { font-family: var(--mono); font-size: 11px; color: var(--text3); margin-bottom: 16px; }
+  .sl-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .sl-label { font-family: var(--mono); font-size: 12px; color: var(--text2); min-width: 50px; }
+  input[type=range] { flex: 1; -webkit-appearance: none; height: 4px; border-radius: 99px; background: var(--bg3); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--green); border: 2px solid var(--bg); cursor: pointer; }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--green); border: 2px solid var(--bg); cursor: pointer; }
+  .sl-val { font-family: var(--mono); font-size: 12px; font-weight: 500; min-width: 76px; text-align: right; color: var(--text); }
+  .sl-chg { font-family: var(--mono); font-size: 10px; min-width: 48px; text-align: right; }
+  .recalc { width: 100%; margin-top: 6px; background: rgba(0,229,160,0.08); border: 1px solid var(--green2); border-radius: 6px; color: var(--green); font-family: var(--mono); font-size: 12px; padding: 10px; cursor: pointer; transition: all 0.15s; letter-spacing: 0.05em; }
+  .recalc:hover { background: rgba(0,229,160,0.15); }
+  .recalc:active { transform: scale(0.98); }
+  .recalc-flash { color: var(--amber); border-color: var(--amber); background: rgba(245,166,35,0.08); }
+
+  /* ── Footer ── */
+  footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .footer-l { font-family: var(--mono); font-size: 10px; color: var(--text3); line-height: 1.8; }
+  .footer-r { font-family: var(--mono); font-size: 10px; color: var(--text3); text-align: right; }
+  .disc { color: var(--text3); font-size: 10px; font-family: var(--mono); }
+
+  /* ── Animations ── */
+  @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  .metric  { animation: fadeUp 0.4s ease both; }
+  .metric:nth-child(1) { animation-delay: 0.05s; }
+  .metric:nth-child(2) { animation-delay: 0.10s; }
+  .metric:nth-child(3) { animation-delay: 0.15s; }
+  .metric:nth-child(4) { animation-delay: 0.20s; }
+  .card { animation: fadeUp 0.5s ease both; animation-delay: 0.25s; }
+
+  @media (max-width: 900px) {
+    .main-grid   { grid-template-columns: 1fr; }
+    .bottom-grid { grid-template-columns: 1fr; }
+    .metrics     { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 480px) {
+    .metrics { grid-template-columns: 1fr 1fr; }
+    .shell { padding: 16px; }
+  }
+
+  /* ── Add Asset Modal ── */
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:9999; align-items:center; justify-content:center; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--bg2); border:1px solid var(--border2); border-radius:12px; padding:28px; width:480px; max-width:95vw; }
+  .modal-title { font-family:var(--mono); font-size:13px; color:var(--green); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:20px; }
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+  .form-field { display:flex; flex-direction:column; gap:5px; }
+  .form-field.full { grid-column:1/-1; }
+  .form-field label { font-family:var(--mono); font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:0.08em; }
+  .form-field input, .form-field select { background:var(--bg3); border:1px solid var(--border); border-radius:6px; color:var(--text); font-family:var(--mono); font-size:12px; padding:8px 10px; outline:none; transition:border-color 0.15s; }
+  .form-field input:focus, .form-field select:focus { border-color:var(--green2); }
+  .form-field select option { background:var(--bg2); }
+  .modal-btns { display:flex; gap:8px; margin-top:4px; }
+  .btn-add { flex:1; background:rgba(0,229,160,0.1); border:1px solid var(--green2); border-radius:6px; color:var(--green); font-family:var(--mono); font-size:12px; padding:10px; cursor:pointer; transition:all 0.15s; }
+  .btn-add:hover { background:rgba(0,229,160,0.2); }
+  .btn-cancel { background:transparent; border:1px solid var(--border); border-radius:6px; color:var(--text2); font-family:var(--mono); font-size:12px; padding:10px 18px; cursor:pointer; transition:all 0.15s; }
+  .btn-cancel:hover { border-color:var(--border2); }
+
+  /* ── Alert Log ── */
+  .alert-log { max-height:180px; overflow-y:auto; }
+  .alert-log::-webkit-scrollbar { width:4px; }
+  .alert-log::-webkit-scrollbar-track { background:var(--bg3); }
+  .alert-log::-webkit-scrollbar-thumb { background:var(--border2); border-radius:99px; }
+  .log-entry { font-family:var(--mono); font-size:11px; padding:7px 0; border-bottom:1px solid var(--border); display:flex; gap:8px; }
+  .log-entry:last-child { border-bottom:none; }
+  .log-time { color:var(--text3); min-width:60px; }
+  .log-tag { padding:1px 6px; border-radius:3px; font-size:10px; min-width:90px; text-align:center; }
+  .log-tag.added    { background:rgba(0,229,160,0.1); color:var(--green); border:1px solid var(--green2); }
+  .log-tag.removed  { background:rgba(255,77,106,0.1); color:var(--red);  border:1px solid var(--red); }
+  .log-tag.updated  { background:rgba(79,163,255,0.1); color:var(--blue); border:1px solid var(--blue); }
+  .log-tag.rebalance{ background:rgba(245,166,35,0.1); color:var(--amber);border:1px solid var(--amber); }
+  .log-msg { color:var(--text2); flex:1; }
+  .log-empty { font-family:var(--mono); font-size:11px; color:var(--text3); padding:12px 0; }
+
+  /* ── Inline qty edit ── */
+  .qty-edit { background:transparent; border:none; border-bottom:1px solid var(--border); color:var(--text); font-family:var(--mono); font-size:12px; width:60px; text-align:right; outline:none; padding:2px 0; }
+  .qty-edit:focus { border-color:var(--green2); }
+  .remove-btn { background:none; border:none; color:var(--text3); cursor:pointer; font-size:13px; padding:0 4px; transition:color 0.15s; font-family:var(--mono); }
+  .remove-btn:hover { color:var(--red); }
+
+  /* ── Top action bar ── */
+  .action-bar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
+  .act-btn { font-family:var(--mono); font-size:11px; padding:6px 14px; border-radius:5px; cursor:pointer; transition:all 0.15s; letter-spacing:0.04em; }
+  .act-btn-green { background:rgba(0,229,160,0.08); border:1px solid var(--green2); color:var(--green); }
+  .act-btn-green:hover { background:rgba(0,229,160,0.18); }
+  .act-btn-blue { background:rgba(79,163,255,0.08); border:1px solid var(--blue); color:var(--blue); }
+  .act-btn-blue:hover { background:rgba(79,163,255,0.18); }
+  .act-btn-amber { background:rgba(245,166,35,0.08); border:1px solid var(--amber); color:var(--amber); }
+  .act-btn-amber:hover { background:rgba(245,166,35,0.18); }
+  .act-btn-red { background:rgba(255,77,106,0.08); border:1px solid var(--red); color:var(--red); }
+  .act-btn-red:hover { background:rgba(255,77,106,0.18); }
+  .spacer { flex:1; }
+  .search-box { background:var(--bg2); border:1px solid var(--border); border-radius:5px; color:var(--text); font-family:var(--mono); font-size:11px; padding:5px 10px; outline:none; width:160px; }
+  .search-box:focus { border-color:var(--border2); }
+  .filter-sel { background:var(--bg2); border:1px solid var(--border); border-radius:5px; color:var(--text2); font-family:var(--mono); font-size:11px; padding:5px 8px; outline:none; cursor:pointer; }
+
+  /* ── Rebalance target inputs ── */
+  .rb-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:12px; }
+  .rb-row { display:flex; align-items:center; gap:6px; }
+  .rb-label { font-family:var(--mono); font-size:11px; color:var(--text2); min-width:60px; }
+  .rb-input { background:var(--bg3); border:1px solid var(--border); border-radius:4px; color:var(--text); font-family:var(--mono); font-size:11px; padding:4px 6px; width:52px; text-align:right; outline:none; }
+  .rb-input:focus { border-color:var(--green2); }
+  .rb-pct { font-family:var(--mono); font-size:10px; color:var(--text3); }
+  .rb-total { font-family:var(--mono); font-size:11px; padding:8px 0 4px; border-top:1px solid var(--border); display:flex; justify-content:space-between; }
+
+  /* ── JSON sync ── */
+  .sync-area { background:var(--bg3); border:1px solid var(--border); border-radius:6px; padding:10px 12px; font-family:var(--mono); font-size:10px; color:var(--text3); margin-bottom:10px; min-height:48px; line-height:1.7; word-break:break-all; }
+  .sync-status { font-family:var(--mono); font-size:11px; margin-bottom:8px; }
+  .sync-ok  { color:var(--green); }
+  .sync-err { color:var(--red); }
+  .sync-neu { color:var(--text3); }
+
+  /* ── Efficient Frontier ── */
+  .ef-wrap { position:relative; height:280px; }
+  .ef-legend { display:flex; gap:16px; margin-top:10px; flex-wrap:wrap; }
+  .ef-leg-item { display:flex; align-items:center; gap:6px; font-family:var(--mono); font-size:10px; color:var(--text2); }
+  .ef-dot { width:8px; height:8px; border-radius:50%; }
+
+  /* ── Correlation Heatmap ── */
+  .hmap-wrap { overflow-x:auto; }
+  .hmap-table { border-collapse:collapse; font-family:var(--mono); font-size:10px; }
+  .hmap-table td, .hmap-table th { width:44px; height:36px; text-align:center; border:1px solid var(--bg); padding:0; }
+  .hmap-table th { color:var(--text3); font-weight:400; background:var(--bg2); font-size:9px; }
+  .hmap-label { color:var(--text2); background:var(--bg2) !important; font-size:9px; white-space:nowrap; padding:0 6px !important; width:auto !important; }
+  .hmap-val { font-size:9px; font-weight:500; }
+  .hmap-legend { display:flex; align-items:center; gap:8px; margin-top:12px; font-family:var(--mono); font-size:10px; color:var(--text3); }
+  .hmap-grad { flex:1; height:6px; border-radius:99px; background:linear-gradient(to right,#ff4d6a,#151a22,#00e5a0); }
+
+  /* ── Transaction Ledger ── */
+  .tx-controls { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .tx-sel { background:var(--bg3); border:1px solid var(--border); border-radius:5px; color:var(--text2); font-family:var(--mono); font-size:11px; padding:5px 8px; outline:none; cursor:pointer; }
+  .tx-tbl-wrap { overflow-y:auto; max-height:320px; }
+  .tx-tbl-wrap::-webkit-scrollbar { width:4px; }
+  .tx-tbl-wrap::-webkit-scrollbar-thumb { background:var(--border2); border-radius:99px; }
+  .tx-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:11px; }
+  .tx-table th { color:var(--text3); font-weight:400; font-size:9px; text-transform:uppercase; letter-spacing:0.08em; padding:0 8px 10px 0; border-bottom:1px solid var(--border); white-space:nowrap; }
+  .tx-table th:not(:first-child) { text-align:right; }
+  .tx-table td { padding:9px 8px 9px 0; border-bottom:1px solid var(--border); color:var(--text); vertical-align:middle; }
+  .tx-table td:not(:first-child) { text-align:right; }
+  .tx-table tr:last-child td { border-bottom:none; }
+  .tx-table tr:hover td { background:rgba(255,255,255,0.012); }
+  .tx-badge { display:inline-block; padding:2px 7px; border-radius:3px; font-size:9px; font-weight:500; }
+  .tx-buy  { background:rgba(0,229,160,0.12); color:var(--green); border:1px solid var(--green2); }
+  .tx-sell { background:rgba(255,77,106,0.12); color:var(--red); border:1px solid var(--red); }
+  .tx-rebal{ background:rgba(245,166,35,0.12); color:var(--amber); border:1px solid var(--amber); }
+  .tx-summary { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
+  .tx-sum-card { background:var(--bg3); border:1px solid var(--border); border-radius:6px; padding:10px 12px; }
+  .tx-sum-lbl { font-family:var(--mono); font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:4px; }
+  .tx-sum-val { font-family:var(--mono); font-size:14px; font-weight:600; }
+
+  /* ── OOP Concepts Panel ── */
+  .oop-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .oop-card { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:14px; cursor:pointer; transition:border-color 0.2s; }
+  .oop-card:hover { border-color:var(--border2); }
+  .oop-card.active { border-color:var(--green2); }
+  .oop-pattern { font-family:var(--mono); font-size:10px; color:var(--green); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:4px; }
+  .oop-name { font-family:var(--mono); font-size:12px; color:var(--text); margin-bottom:4px; }
+  .oop-where { font-family:var(--mono); font-size:10px; color:var(--text3); }
+  .oop-detail { background:var(--bg3); border:1px solid var(--border2); border-radius:8px; padding:16px; margin-top:12px; display:none; }
+  .oop-detail.show { display:block; }
+  .oop-detail-title { font-family:var(--mono); font-size:11px; color:var(--green); margin-bottom:8px; }
+  .oop-detail-desc { font-family:var(--sans); font-size:12px; color:var(--text2); line-height:1.7; margin-bottom:10px; }
+  .oop-code { background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:12px; font-family:var(--mono); font-size:10px; color:var(--text2); white-space:pre; overflow-x:auto; line-height:1.6; }
+  .oop-kw { color:var(--blue); }
+  .oop-cls { color:var(--amber); }
+  .oop-fn { color:var(--green); }
+  .oop-cm { color:var(--text3); }
+
+  /* ── Section header ── */
+  .section-hdr { font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:0.15em; color:var(--text3); margin:24px 0 10px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <div class="hdr-left">
+      <div class="fund-name">QUANT_ALPHA_FUND</div>
+      <div class="fund-sub">Multi-Asset Portfolio Management System · C++ OOP Backend</div>
+    </div>
+    <div class="hdr-right">
+      <div class="live-badge"><span class="live-dot"></span>LIVE SIM</div>
+      <div class="timestamp" id="ts"></div>
+    </div>
+  </header>
+
+  <div class="metrics">
+    <div class="metric m-green">
+      <div class="lbl">Total Value</div>
+      <div class="val" id="m-total">$175.8K</div>
+      <div class="sub up" id="m-day">+$2,140 today</div>
+    </div>
+    <div class="metric m-blue">
+      <div class="lbl">Cash Balance</div>
+      <div class="val" id="m-cash">$50.0K</div>
+      <div class="sub neu">Available liquidity</div>
+    </div>
+    <div class="metric m-red">
+      <div class="lbl">Weighted Risk</div>
+      <div class="val" id="m-risk">1.71</div>
+      <div class="sub dn" id="m-risk-flag">▲ Above threshold 1.50</div>
+    </div>
+    <div class="metric m-amber">
+      <div class="lbl">Max Drawdown</div>
+      <div class="val">2.48%</div>
+      <div class="sub neu">20-day window</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Portfolio NAV · Returns</span>
+        <div class="tab-bar" id="tab-bar">
+          <span class="tab active" data-range="20">20D</span>
+          <span class="tab" data-range="60">60D</span>
+          <span class="tab" data-range="120">120D</span>
+          <span class="tab" data-range="252">1Y</span>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="navChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Allocation</span>
+        <span class="card-tag" id="alloc-count">9 assets</span>
+      </div>
+      <div class="donut-section">
+        <svg id="donut" width="130" height="130" viewBox="0 0 130 130"></svg>
+      </div>
+      <div class="alloc-list" id="alloc-bars"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="add-modal">
+    <div class="modal">
+      <div class="modal-title">// Add New Asset</div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Ticker</label>
+          <input type="text" id="f-ticker" placeholder="e.g. TSLA" maxlength="10">
+        </div>
+        <div class="form-field">
+          <label>Type</label>
+          <select id="f-type">
+            <option value="Equity">Equity</option>
+            <option value="Bond">Bond</option>
+            <option value="Crypto">Crypto</option>
+            <option value="Commodity">Commodity</option>
+          </select>
+        </div>
+        <div class="form-field full">
+          <label>Name</label>
+          <input type="text" id="f-name" placeholder="e.g. Tesla Inc.">
+        </div>
+        <div class="form-field">
+          <label>Price ($)</label>
+          <input type="number" id="f-price" placeholder="0.00" min="0" step="0.01">
+        </div>
+        <div class="form-field">
+          <label>Quantity</label>
+          <input type="number" id="f-qty" placeholder="0" min="0" step="0.01">
+        </div>
+        <div class="form-field">
+          <label>Beta / Risk</label>
+          <input type="number" id="f-beta" placeholder="1.0" step="0.01">
+        </div>
+        <div class="form-field">
+          <label>Color Tag</label>
+          <select id="f-col">
+            <option value="--eq">Green (Equity)</option>
+            <option value="--bd">Blue (Bond)</option>
+            <option value="--cr">Amber (Crypto)</option>
+            <option value="--co">Purple (Commodity)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-btns">
+        <button class="btn-cancel" id="modal-cancel">Cancel</button>
+        <button class="btn-add" id="modal-confirm">[ ADD TO PORTFOLIO ]</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card holdings-card">
+    <div class="card-hdr">
+      <span class="card-title">Holdings</span>
+      <span class="card-tag">Equities · Bonds · Crypto · Commodities</span>
+    </div>
+    <div class="action-bar">
+      <button class="act-btn act-btn-green" id="btn-add-asset">+ Add Asset</button>
+      <button class="act-btn act-btn-amber" id="btn-rebalance-now">⇄ Rebalance</button>
+      <button class="act-btn act-btn-blue" id="btn-export">↓ Export JSON</button>
+      <div class="spacer"></div>
+      <input class="search-box" id="search-box" placeholder="Search ticker…">
+      <select class="filter-sel" id="type-filter">
+        <option value="">All Types</option>
+        <option value="Equity">Equity</option>
+        <option value="Bond">Bond</option>
+        <option value="Crypto">Crypto</option>
+        <option value="Commodity">Commodity</option>
+      </select>
+    </div>
+    <div class="tbl-wrap">
+      <table id="h-table"></table>
+    </div>
+  </div>
+
+  <div class="bottom-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+    <div class="card">
+      <div class="card-hdr"><span class="card-title">Risk Analytics</span><span class="card-tag">RiskEngine&lt;T&gt;</span></div>
+      <div class="risk-list" id="risk-panel">
+        <div class="risk-row"><span class="rk">Annualised Vol</span>
+          <div class="rv-bar"><div class="mini-bar-bg"><div class="mini-bar" style="width:54%;background:var(--amber)"></div></div><span class="rv">21.45%</span></div></div>
+        <div class="risk-row"><span class="rk">95% VaR (1-day)</span>
+          <div class="rv-bar"><div class="mini-bar-bg"><div class="mini-bar" style="width:36%;background:var(--red)"></div></div><span class="rv">1.80%</span></div></div>
+        <div class="risk-row"><span class="rk">Sortino Ratio</span>
+          <div class="rv-bar"><div class="mini-bar-bg"><div class="mini-bar" style="width:75%;background:var(--green)"></div></div><span class="rv">3.00</span></div></div>
+        <div class="risk-row"><span class="rk">Beta vs Benchmark</span>
+          <div class="rv-bar"><div class="mini-bar-bg"><div class="mini-bar" style="width:72%;background:var(--blue)"></div></div><span class="rv">1.44</span></div></div>
+        <div class="risk-row"><span class="rk">Bond Mod. Duration</span>
+          <div class="rv-bar"><div class="mini-bar-bg"><div class="mini-bar" style="width:65%;background:var(--bd)"></div></div><span class="rv">7.87 yrs</span></div></div>
+        <div class="risk-row"><span class="rk">Cash Balance</span>
+          <div class="rv-bar"><span class="rv up" id="cash-display">$50,000</span></div></div>
+        <div class="risk-row"><span class="rk">Daily Mean Return</span>
+          <div class="rv-bar"><span class="rv up">+0.245%</span></div></div>
+        <div class="risk-row"><span class="rk">Daily Std Dev</span>
+          <div class="rv-bar"><span class="rv neu">1.351%</span></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr"><span class="card-title">Price Simulator</span><span class="card-tag">Observer pattern</span></div>
+      <div class="sim-intro">// Adjust prices → portfolio recalculates via Observer</div>
+      <div class="sl-row">
+        <span class="sl-label">BTC</span>
+        <input type="range" id="sl-btc" min="40000" max="90000" step="500" value="62500">
+        <span class="sl-val" id="sv-btc">$62,500</span>
+        <span class="sl-chg neu" id="sc-btc">—</span>
+      </div>
+      <div class="sl-row">
+        <span class="sl-label">NVDA</span>
+        <input type="range" id="sl-nvda" min="400" max="1200" step="5" value="875">
+        <span class="sl-val" id="sv-nvda">$875</span>
+        <span class="sl-chg neu" id="sc-nvda">—</span>
+      </div>
+      <div class="sl-row">
+        <span class="sl-label">GOLD</span>
+        <input type="range" id="sl-gold" min="1800" max="3000" step="10" value="2340">
+        <span class="sl-val" id="sv-gold">$2,340</span>
+        <span class="sl-chg neu" id="sc-gold">—</span>
+      </div>
+      <div class="sl-row">
+        <span class="sl-label">AAPL</span>
+        <input type="range" id="sl-aapl" min="100" max="300" step="1" value="182">
+        <span class="sl-val" id="sv-aapl">$182</span>
+        <span class="sl-chg neu" id="sc-aapl">—</span>
+      </div>
+      <div class="sl-row">
+        <span class="sl-label">ETH</span>
+        <input type="range" id="sl-eth" min="1000" max="8000" step="50" value="3200">
+        <span class="sl-val" id="sv-eth">$3,200</span>
+        <span class="sl-chg neu" id="sc-eth">—</span>
+      </div>
+      <button class="recalc" id="recalc-btn">[ RECALCULATE PORTFOLIO ]</button>
+    </div>
+  </div>
+
+  <div class="bottom-grid" style="grid-template-columns:1fr 1fr;gap:12px;">
+    <div class="card">
+      <div class="card-hdr"><span class="card-title">Rebalance Simulator</span><span class="card-tag">Target Weights</span></div>
+      <div class="sim-intro">// Set target % → auto-adjust quantities</div>
+      <div class="rb-grid" id="rb-grid"></div>
+      <div class="rb-total">
+        <span style="color:var(--text2)">Total Weight</span>
+        <span id="rb-total-val" style="color:var(--green)">100%</span>
+      </div>
+      <button class="recalc" id="rb-apply-btn" style="margin-top:10px;">[ APPLY REBALANCE ]</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="card" style="flex:1;">
+        <div class="card-hdr"><span class="card-title">Observer Event Log</span><span class="card-tag">Live alerts</span></div>
+        <div class="alert-log" id="alert-log">
+          <div class="log-empty">// No events yet. Add or modify assets.</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><span class="card-title">C++ JSON Sync</span><span class="card-tag">portfolio_data.json</span></div>
+        <div class="sync-status sync-neu" id="sync-status">// Run .\quant_portfolio.exe first, then sync</div>
+        <div class="sync-area" id="sync-preview">Waiting for portfolio_data.json…</div>
+        <div style="display:flex;gap:8px;">
+          <button class="act-btn act-btn-blue" style="flex:1;" id="btn-sync">↻ Fetch from C++</button>
+          <button class="act-btn act-btn-green" style="flex:1;" id="btn-load-demo">Load Demo Data</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-hdr">// Quantitative Analytics — RiskEngine&lt;T&gt; Strategy Pattern</div>
+  <div class="bottom-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Efficient Frontier</span>
+        <span class="card-tag">Mean-Variance Optimisation</span>
+      </div>
+      <div class="ef-wrap"><canvas id="efChart"></canvas></div>
+      <div class="ef-legend" id="ef-legend"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Correlation Heatmap</span>
+        <span class="card-tag">Asset Return Correlations</span>
+      </div>
+      <div class="hmap-wrap">
+        <table class="hmap-table" id="hmap-table"></table>
+      </div>
+      <div class="hmap-legend">
+        <span style="color:var(--red)">−1.0</span>
+        <div class="hmap-grad"></div>
+        <span style="color:var(--green)">+1.0</span>
+        <span style="margin-left:8px;">correlation coefficient</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-hdr">// Transaction History — Observer Pattern · RAII</div>
+  <div class="card" style="margin-bottom:12px;">
+    <div class="card-hdr">
+      <span class="card-title">Transaction Ledger</span>
+      <span class="card-tag">P&amp;L · Cost Basis · History</span>
+    </div>
+    <div class="tx-summary" id="tx-summary"></div>
+    <div class="tx-controls">
+      <select class="tx-sel" id="tx-filter-type">
+        <option value="">All Types</option>
+        <option value="BUY">Buy</option>
+        <option value="SELL">Sell</option>
+        <option value="REBAL">Rebalance</option>
+      </select>
+      <select class="tx-sel" id="tx-filter-ticker">
+        <option value="">All Tickers</option>
+      </select>
+      <div style="flex:1"></div>
+      <button class="act-btn act-btn-green" id="btn-add-tx">+ Log Trade</button>
+      <button class="act-btn act-btn-red" id="btn-clear-tx">Clear All</button>
+    </div>
+    <div class="tx-tbl-wrap">
+      <table class="tx-table" id="tx-table"></table>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="tx-modal">
+    <div class="modal">
+      <div class="modal-title">// Log Trade</div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Type</label>
+          <select id="tx-type">
+            <option value="BUY">BUY</option>
+            <option value="SELL">SELL</option>
+            <option value="REBAL">REBALANCE</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Ticker</label>
+          <select id="tx-ticker-sel"></select>
+        </div>
+        <div class="form-field">
+          <label>Quantity</label>
+          <input type="number" id="tx-qty" placeholder="0" min="0" step="0.01">
+        </div>
+        <div class="form-field">
+          <label>Price ($)</label>
+          <input type="number" id="tx-price" placeholder="0.00" min="0" step="0.01">
+        </div>
+        <div class="form-field full">
+          <label>Notes (optional)</label>
+          <input type="text" id="tx-notes" placeholder="e.g. Q1 rebalance">
+        </div>
+      </div>
+      <div class="modal-btns">
+        <button class="btn-cancel" id="tx-cancel">Cancel</button>
+        <button class="btn-add" id="tx-confirm">[ LOG TRANSACTION ]</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-hdr">// OOP Design Patterns — How This Dashboard Uses C++ Concepts</div>
+  <div class="card" style="margin-bottom:12px;">
+    <div class="card-hdr">
+      <span class="card-title">Design Pattern Explorer</span>
+      <span class="card-tag">Click any pattern to see C++ code</span>
+    </div>
+    <div class="oop-grid" id="oop-grid"></div>
+    <div class="oop-detail" id="oop-detail">
+      <div class="oop-detail-title" id="oop-detail-title"></div>
+      <div class="oop-detail-desc" id="oop-detail-desc"></div>
+      <pre class="oop-code" id="oop-detail-code"></pre>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-l">
+      QUANT_ALPHA_FUND · C++ OOP Multi-Asset Portfolio Manager<br>
+      Patterns: Factory · Observer · Template Method · Strategy · RAII
+    </div>
+    <div class="footer-r">
+      <div class="disc">For educational purposes only.<br>Not financial advice.</div>
+    </div>
+  </footer>
+</div>
+
+<script>
+const CASH = 50000;
+const BASE_HOLDINGS = [
+  { ticker:'AAPL',  name:'Apple Inc.',       type:'Equity',    col:'--eq', price:182.5,  qty:50,   beta:1.20 },
+  { ticker:'MSFT',  name:'Microsoft Corp.',  type:'Equity',    col:'--eq', price:415.0,  qty:30,   beta:0.90 },
+  { ticker:'NVDA',  name:'NVIDIA Corp.',     type:'Equity',    col:'--eq', price:875.0,  qty:20,   beta:1.75 },
+  { ticker:'US10Y', name:'US Treasury 10Y',  type:'Bond',      col:'--bd', price:976.61, qty:10,   beta:0.12 },
+  { ticker:'CORP_A',name:'Apple Corp Bond',  type:'Bond',      col:'--bd', price:1009.0, qty:5,    beta:0.08 },
+  { ticker:'BTC',   name:'Bitcoin',          type:'Crypto',    col:'--cr', price:62500,  qty:0.5,  beta:3.20 },
+  { ticker:'ETH',   name:'Ethereum',         type:'Crypto',    col:'--cr', price:3200,   qty:3,    beta:5.10 },
+  { ticker:'GOLD',  name:'Gold',             type:'Commodity', col:'--co', price:2340,   qty:10,   beta:-0.015},
+  { ticker:'WTI',   name:'WTI Crude Oil',    type:'Commodity', col:'--co', price:82.5,   qty:100,  beta:-0.030},
+];
+const TYPE_COL = { Equity:'#00e5a0', Bond:'#4fa3ff', Crypto:'#f5a623', Commodity:'#a78bfa' };
+const COL_MAP  = { '--eq':'Equity','--bd':'Bond','--cr':'Crypto','--co':'Commodity' };
+
+let holdings = JSON.parse(JSON.stringify(BASE_HOLDINGS));
+let filterType = '', searchQuery = '';
+
+/* ── Math helpers ── */
+function tv(data) { return CASH + data.reduce((s,a)=>s+a.price*a.qty,0); }
+function fmtK(n)  { return n>=1e6?'$'+(n/1e6).toFixed(2)+'M':'$'+(n/1e3).toFixed(1)+'K'; }
+function fmtD(n)  { return '$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtP(n)  { return n.toFixed(1)+'%'; }
+function wr(data) { const t=tv(data); return data.reduce((s,a)=>s+(a.price*a.qty/t)*Math.abs(a.beta),0); }
+function allocByType(data) {
+  const t=tv(data), m={};
+  data.forEach(a=>{ m[a.type]=(m[a.type]||0)+a.price*a.qty; });
+  return Object.entries(m).map(([tp,v])=>({type:tp,pct:v/t*100})).sort((a,b)=>b.pct-a.pct);
+}
+function nowTime() {
+  const d=new Date();
+  return d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+}
+
+/* ── Observer log ── */
+const logEntries = [];
+function pushLog(tag, msg) {
+  logEntries.unshift({ time:nowTime(), tag, msg });
+  if(logEntries.length>50) logEntries.pop();
+  renderLog();
+}
+function renderLog() {
+  const el = document.getElementById('alert-log');
+  if(!logEntries.length) { el.innerHTML='<div class="log-empty">// No events yet.</div>'; return; }
+  el.innerHTML = logEntries.map(e=>`
+    <div class="log-entry">
+      <span class="log-time">${e.time}</span>
+      <span class="log-tag ${e.tag}">${e.tag.toUpperCase()}</span>
+      <span class="log-msg">${e.msg}</span>
+    </div>`).join('');
+}
+
+/* ── Alloc bars ── */
+function renderAlloc(data) {
+  const alloc = allocByType(data);
+  document.getElementById('alloc-bars').innerHTML = alloc.map(({type,pct})=>`
+    <div class="alloc-row">
+      <span class="al-label">${type}</span>
+      <div class="al-bar-bg"><div class="al-bar" style="width:${Math.round(pct)}%;background:${TYPE_COL[type]}"></div></div>
+      <span class="al-pct">${Math.round(pct)}%</span>
+    </div>`).join('');
+}
+
+/* ── Donut ── */
+function renderDonut(data) {
+  const alloc = allocByType(data);
+  const total = alloc.reduce((s,a)=>s+a.pct,0);
+  const cx=65,cy=65,r=52,inner=32; let angle=-Math.PI/2, paths='';
+  alloc.forEach(({type,pct})=>{
+    const sw=(pct/total)*2*Math.PI;
+    const x1=cx+r*Math.cos(angle),y1=cy+r*Math.sin(angle);
+    const x2=cx+r*Math.cos(angle+sw),y2=cy+r*Math.sin(angle+sw);
+    const xi1=cx+inner*Math.cos(angle),yi1=cy+inner*Math.sin(angle);
+    const xi2=cx+inner*Math.cos(angle+sw),yi2=cy+inner*Math.sin(angle+sw);
+    const lg=sw>Math.PI?1:0;
+    paths+=`<path d="M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 ${lg},1 ${x2.toFixed(1)},${y2.toFixed(1)} L${xi2.toFixed(1)},${yi2.toFixed(1)} A${inner},${inner} 0 ${lg},0 ${xi1.toFixed(1)},${yi1.toFixed(1)} Z" fill="${TYPE_COL[type]}" opacity="0.9"/>`;
+    angle+=sw;
+  });
+  const t=tv(data);
+  paths+=`<text x="65" y="61" text-anchor="middle" font-family="IBM Plex Mono" font-size="13" font-weight="600" fill="#d0dae8">${fmtK(t)}</text>`;
+  paths+=`<text x="65" y="76" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#6a7f96">TOTAL NAV</text>`;
+  document.getElementById('donut').innerHTML = paths;
+}
+
+/* ── Holdings Table (with inline qty edit + remove) ── */
+function renderTable(data) {
+  const t = tv(data);
+  const colClass = { Equity:'tk-eq', Bond:'tk-bd', Crypto:'tk-cr', Commodity:'tk-co' };
+  let filtered = data.filter(a => {
+    const matchType = !filterType || a.type === filterType;
+    const matchSearch = !searchQuery || a.ticker.toLowerCase().includes(searchQuery) || a.name.toLowerCase().includes(searchQuery);
+    return matchType && matchSearch;
+  });
+  if(!filtered.length) {
+    document.getElementById('h-table').innerHTML = '<tbody><tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text3);font-family:var(--mono);font-size:12px;">No assets match filter</td></tr></tbody>';
+    return;
+  }
+  const rows = filtered.map(a => {
+    const mv = a.price * a.qty;
+    const w  = mv/t*100;
+    const chgSeed = ((a.ticker.charCodeAt(0)*17+(a.ticker.charCodeAt(1)||0)*7)%100-50)/25;
+    const chg = +chgSeed.toFixed(2);
+    const barW = Math.min(100, w*3);
+    return `<tr>
+      <td>
+        <span class="tk ${colClass[a.type]}">${a.ticker}</span>
+        <span class="asset-name">${a.name}</span>
+      </td>
+      <td>${fmtD(a.price)}</td>
+      <td>${fmtD(mv)}</td>
+      <td>
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px">
+          <div class="w-bar-bg"><div class="w-bar" style="width:${barW}%;background:${TYPE_COL[a.type]}"></div></div>
+          <span>${fmtP(w)}</span>
+        </div>
+      </td>
+      <td style="color:${chg>=0?'var(--green)':'var(--red)'}">${chg>=0?'+':''}${chg}%</td>
+      <td style="color:${Math.abs(a.beta)>2?'var(--red)':a.beta<0?'var(--blue)':'var(--text2)'}">${a.beta.toFixed(2)}</td>
+      <td>
+        <input class="qty-edit" type="number" min="0" step="0.01" value="${a.qty}" data-ticker="${a.ticker}" title="Edit quantity">
+        <button class="remove-btn" data-ticker="${a.ticker}" title="Remove asset">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+  document.getElementById('h-table').innerHTML =
+    `<thead><tr><th>Asset</th><th>Price</th><th>Mkt Value</th><th>Weight</th><th>1d Chg</th><th>Beta</th><th>Qty · ✕</th></tr></thead><tbody>${rows}</tbody>`;
+
+  /* qty inline edit */
+  document.querySelectorAll('.qty-edit').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const tk = inp.dataset.ticker;
+      const newQty = parseFloat(inp.value);
+      if(isNaN(newQty)||newQty<0) return;
+      const a = holdings.find(h=>h.ticker===tk);
+      if(a) {
+        a.qty = newQty;
+        pushLog('updated', `${tk} qty → ${newQty}`);
+        renderAll(holdings);
+      }
+    });
+  });
+
+  /* remove buttons (Updated to talk to C++) */
+  document.querySelectorAll('.remove-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const tk = btn.dataset.ticker;
+      if (!confirm(`Are you sure you want to permanently delete ${tk}?`)) return;
+
+      try {
+        // 1. Tell C++ to permanently delete it from the database
+        await fetch(`/api/delete?symbol=${tk}`, { method: 'POST' });
+        
+        // 2. Remove it from the UI
+        holdings = holdings.filter(h=>h.ticker!==tk);
+        pushLog('removed', `${tk} permanently erased from database`);
+        
+        renderAll(holdings);
+        buildRebalanceGrid();
+        
+        // 3. Resync to ensure the backend math is perfectly matched
+        document.getElementById('btn-sync').click();
+        
+      } catch (err) {
+        alert('Error deleting from C++ backend.');
+      }
+    });
+  });
+}
+
+/* ── Metrics ── */
+function updateMetrics(data) {
+  const t = tv(data);
+  document.getElementById('m-total').textContent = fmtK(t);
+  const risk = wr(data);
+  document.getElementById('m-risk').textContent = risk.toFixed(2);
+  const flag = document.getElementById('m-risk-flag');
+  if (risk > 1.5) { flag.textContent = '▲ Above threshold 1.50'; flag.className = 'sub dn';
+    pushLog('updated', `Risk alert: weighted risk ${risk.toFixed(3)} > 1.50`); }
+  else { flag.textContent = '▼ Within threshold 1.50'; flag.className = 'sub up'; }
+  document.getElementById('m-total').textContent = fmtK(t);
+  const cashEl = document.getElementById('cash-display');
+  if(cashEl) cashEl.textContent = fmtD(CASH);
+  const mCash = document.getElementById('m-cash');
+  if(mCash) mCash.textContent = fmtK(CASH);
+  document.getElementById('alloc-count').textContent = data.length+' assets';
+}
+
+/* ── Render all ── */
+function renderAll(data) {
+  renderAlloc(data); renderDonut(data); renderTable(data); updateMetrics(data);
+}
+renderAll(holdings);
+
+/* ── Rebalance grid ── */
+function buildRebalanceGrid() {
+  const grid = document.getElementById('rb-grid');
+  const evenW = Math.floor(100/holdings.length);
+  grid.innerHTML = holdings.map(a=>`
+    <div class="rb-row">
+      <span class="rb-label" style="color:${TYPE_COL[a.type]}">${a.ticker}</span>
+      <input class="rb-input" type="number" min="0" max="100" step="1" value="${evenW}" data-ticker="${a.ticker}" id="rb-${a.ticker}">
+      <span class="rb-pct">%</span>
+    </div>`).join('');
+  grid.querySelectorAll('.rb-input').forEach(inp=>inp.addEventListener('input', updateRbTotal));
+  updateRbTotal();
+}
+function updateRbTotal() {
+  const inputs = document.querySelectorAll('.rb-input');
+  const total = Array.from(inputs).reduce((s,i)=>s+parseFloat(i.value||0),0);
+  const el = document.getElementById('rb-total-val');
+  el.textContent = total.toFixed(0)+'%';
+  el.style.color = Math.abs(total-100)<1 ? 'var(--green)' : 'var(--red)';
+}
+buildRebalanceGrid();
+
+document.getElementById('rb-apply-btn').addEventListener('click', ()=>{
+  const inputs = document.querySelectorAll('.rb-input');
+  const total = Array.from(inputs).reduce((s,i)=>s+parseFloat(i.value||0),0);
+  if(Math.abs(total-100)>1) { alert('Weights must sum to 100%. Currently: '+total.toFixed(1)+'%'); return; }
+  const tval = tv(holdings);
+  inputs.forEach(inp=>{
+    const tk = inp.dataset.ticker;
+    const targetPct = parseFloat(inp.value)/100;
+    const a = holdings.find(h=>h.ticker===tk);
+    if(a) a.qty = (tval*targetPct)/a.price;
+  });
+  pushLog('rebalance', `Portfolio rebalanced to target weights`);
+  renderAll(holdings);
+});
+
+/* ── Add asset modal ── */
+document.getElementById('btn-add-asset').addEventListener('click',()=>{
+  document.getElementById('add-modal').classList.add('open');
+});
+document.getElementById('modal-cancel').addEventListener('click',()=>{
+  document.getElementById('add-modal').classList.remove('open');
+});
+document.getElementById('add-modal').addEventListener('click', e=>{
+  if(e.target===e.currentTarget) e.currentTarget.classList.remove('open');
+});
+
+/* Auto-fetch price when the user finishes typing the ticker */
+document.getElementById('f-ticker').addEventListener('blur', async (e) => {
+  const ticker = e.target.value.trim().toUpperCase();
+  if (!ticker) return;
+  
+  const priceInput = document.getElementById('f-price');
+  priceInput.value = ''; // Clear old price
+  priceInput.placeholder = "Fetching live price...";
+  
+  try {
+    // Ask the C++ backend for the quote
+    const res = await fetch(`/api/quote?symbol=${ticker}`);
+    const data = await res.json();
+    
+    if (data.price && data.price > 0) {
+      priceInput.value = data.price.toFixed(2); // Auto-fill!
+    } else {
+      priceInput.placeholder = "Ticker not found";
+    }
+  } catch (err) {
+    priceInput.placeholder = "Error fetching";
+  }
+});
+
+/* ── Submit Trade to C++ via POST Request ── */
+document.getElementById('modal-confirm').addEventListener('click', async () => {
+  const ticker = document.getElementById('f-ticker').value.trim().toUpperCase();
+  const name   = document.getElementById('f-name').value.trim();
+  const price  = parseFloat(document.getElementById('f-price').value);
+  const qty    = parseFloat(document.getElementById('f-qty').value);
+  const beta   = parseFloat(document.getElementById('f-beta').value||'1');
+  const type   = document.getElementById('f-type').value;
+
+  if(!ticker||!name||isNaN(price)||price<=0||isNaN(qty)||qty<=0) {
+    alert('Please fill all fields with valid values.'); return;
+  }
+
+  const tradePayload = { ticker, name, type, price, qty, beta, action: "BUY" };
+
+  try {
+    const btn = document.getElementById('modal-confirm');
+    btn.textContent = "[ EXECUTING... ]";
+    
+    const response = await fetch('/api/trade', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(tradePayload)
+    });
+
+    if (response.ok) {
+      pushLog('added', `${ticker} (${type}) sent to C++ Engine at $${price}`);
+      document.getElementById('add-modal').classList.remove('open');
+      ['f-ticker','f-name','f-price','f-qty','f-beta'].forEach(id=>document.getElementById(id).value='');
+      btn.textContent = "[ ADD TO PORTFOLIO ]";
+
+      // Instantly resync the dashboard to show the backend calculation!
+      document.getElementById('btn-sync').click(); 
+    }
+  } catch (error) {
+    alert("Error communicating with C++ engine.");
+    document.getElementById('modal-confirm').textContent = "[ ADD TO PORTFOLIO ]";
+  }
+});
+
+/* ── Search & filter ── */
+document.getElementById('search-box').addEventListener('input', e=>{
+  searchQuery = e.target.value.toLowerCase().trim();
+  renderTable(holdings);
+});
+document.getElementById('type-filter').addEventListener('change', e=>{
+  filterType = e.target.value;
+  renderTable(holdings);
+});
+
+/* ── Rebalance button shortcut ── */
+document.getElementById('btn-rebalance-now').addEventListener('click',()=>{
+  document.getElementById('rb-apply-btn').scrollIntoView({behavior:'smooth'});
+  document.getElementById('rb-apply-btn').classList.add('recalc-flash');
+  setTimeout(()=>document.getElementById('rb-apply-btn').classList.remove('recalc-flash'),800);
+});
+
+/* ── Export JSON ── */
+document.getElementById('btn-export').addEventListener('click',()=>{
+  const out = {
+    fund: 'Quant Alpha Fund',
+    exportedAt: new Date().toISOString(),
+    totalValue: tv(holdings),
+    cashBalance: CASH,
+    weightedRisk: wr(holdings),
+    assets: holdings.map(a=>({
+      ticker:a.ticker, name:a.name, type:a.type,
+      price:a.price, qty:a.qty, beta:a.beta,
+      marketValue:a.price*a.qty
+    }))
+  };
+  const blob = new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download='portfolio_export.json'; a.click();
+  URL.revokeObjectURL(url);
+  pushLog('updated','Portfolio exported as JSON');
+});
+
+/* ── JSON Sync from C++ ── */
+document.getElementById('btn-sync').addEventListener('click', async()=>{
+  const statusEl  = document.getElementById('sync-status');
+  const previewEl = document.getElementById('sync-preview');
+  statusEl.className='sync-status sync-neu';
+  statusEl.textContent='// Fetching portfolio_data.json…';
+  try {
+    const res = await fetch('/api/portfolio');
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const data = await res.json();
+    previewEl.textContent = JSON.stringify(data,null,2).slice(0,400)+'…';
+    statusEl.className='sync-status sync-ok';
+    statusEl.textContent='✓ Synced from C++ — '+new Date().toLocaleTimeString();
+    
+    // UPDATED LOGIC TO HANDLE BOTH EXISTING AND NEW ASSETS FROM C++
+    if(data.assets && Array.isArray(data.assets)) {
+      // Create a map of backend tickers
+      const backendTickers = new Set(data.assets.map(a => a.ticker));
+      
+      // 1. Remove assets from frontend that no longer exist in backend
+      holdings = holdings.filter(h => backendTickers.has(h.ticker));
+
+      // 2. Update existing or add new
+      data.assets.forEach(a=>{
+        const existing = holdings.find(h=>h.ticker===a.ticker);
+        if(existing) { 
+            // Update existing asset
+            existing.price = a.price; 
+            existing.qty = a.value / a.price; // Calculate qty from total value
+            existing.beta = a.risk;
+        } else {
+            // Add brand new asset pushed from C++
+            let colMap = { 'Equity':'--eq', 'Bond':'--bd', 'Crypto':'--cr', 'Commodity':'--co' };
+            holdings.push({
+                ticker: a.ticker,
+                name: a.ticker + " (Imported)",
+                type: a.type,
+                col: colMap[a.type] || '--eq',
+                price: a.price,
+                qty: a.value / a.price,
+                beta: a.risk
+            });
+        }
+      });
+      pushLog('updated','Synced '+data.assets.length+' assets from C++ output');
+      renderAll(holdings);
+      buildRebalanceGrid(); // Update the rebalance target sliders too
+    }
+  } catch(e) {
+    statusEl.className='sync-status sync-err';
+    statusEl.textContent='✗ Could not load portfolio_data.json — run .\\quant_portfolio.exe first';
+    previewEl.textContent = 'Error: '+e.message+'\n\nMake sure:\n1. You ran cmake --build . in /build\n2. You ran .\\quant_portfolio.exe\n3. Python server is running: python -m http.server 8080\n4. File exists at web/portfolio_data.json';
+  }
+});
+
+document.getElementById('btn-load-demo').addEventListener('click',()=>{
+  holdings = JSON.parse(JSON.stringify(BASE_HOLDINGS));
+  pushLog('updated','Loaded original demo data');
+  renderAll(holdings);
+  buildRebalanceGrid();
+  document.getElementById('sync-status').className='sync-status sync-ok';
+  document.getElementById('sync-status').textContent='✓ Demo data loaded';
+  document.getElementById('sync-preview').textContent=JSON.stringify({totalValue:tv(holdings),assets:holdings.length,cashBalance:CASH},null,2);
+});
+
+/* ── NAV Chart ── */
+function genNAV(days) {
+  const base = 150000; let nav = base;
+  const pts = [], labels = [];
+  const today = new Date();
+  for (let i = days; i >= 0; i--) {
+    const d = new Date(today); d.setDate(d.getDate() - i);
+    labels.push(d.toLocaleDateString('en-US',{month:'short',day:'numeric'}));
+    nav *= (1 + (Math.random()-0.46)*0.015);
+    pts.push(+nav.toFixed(0));
+  }
+  return { labels, data: pts };
+}
+let navData = genNAV(20);
+const navCtx = document.getElementById('navChart').getContext('2d');
+const gradient = navCtx.createLinearGradient(0,0,0,220);
+gradient.addColorStop(0,'rgba(0,229,160,0.18)');
+gradient.addColorStop(1,'rgba(0,229,160,0)');
+let navChart = new Chart(navCtx, {
+  type: 'line',
+  data: { labels: navData.labels, datasets: [{ data: navData.data, borderColor:'#00e5a0', borderWidth:1.5, pointRadius:0, pointHoverRadius:4, pointHoverBackgroundColor:'#00e5a0', fill:true, backgroundColor:gradient, tension:0.4 }] },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    animation:{ duration:600, easing:'easeInOutQuart' },
+    plugins: { legend:{display:false}, tooltip:{ backgroundColor:'#0f1218', borderColor:'#1e2530', borderWidth:1, titleColor:'#6a7f96', bodyColor:'#d0dae8', titleFont:{family:'IBM Plex Mono',size:11}, bodyFont:{family:'IBM Plex Mono',size:13}, callbacks:{ label: ctx=>' $'+ctx.parsed.y.toLocaleString('en-US') } } },
+    scales: {
+      x:{ grid:{color:'rgba(255,255,255,0.03)',drawBorder:false}, ticks:{color:'#3d5068',font:{family:'IBM Plex Mono',size:10},maxTicksLimit:6}, border:{display:false} },
+      y:{ position:'right', grid:{color:'rgba(255,255,255,0.04)',drawBorder:false}, ticks:{color:'#3d5068',font:{family:'IBM Plex Mono',size:10},callback:v=>'$'+(v/1000).toFixed(0)+'K'}, border:{display:false} }
+    }
+  }
+});
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    navData = genNAV(parseInt(t.dataset.range));
+    navChart.data.labels = navData.labels;
+    navChart.data.datasets[0].data = navData.data;
+    navChart.update();
+  });
+});
+
+/* ── Price Simulator ── */
+const sliders = [
+  { id:'btc',  ticker:'BTC',  base:62500, fmt:v=>'$'+parseInt(v).toLocaleString('en-US') },
+  { id:'nvda', ticker:'NVDA', base:875,   fmt:v=>'$'+parseInt(v) },
+  { id:'gold', ticker:'GOLD', base:2340,  fmt:v=>'$'+parseInt(v).toLocaleString('en-US') },
+  { id:'aapl', ticker:'AAPL', base:182,   fmt:v=>'$'+parseInt(v) },
+  { id:'eth',  ticker:'ETH',  base:3200,  fmt:v=>'$'+parseInt(v).toLocaleString('en-US') },
+];
+sliders.forEach(({ id, base, fmt }) => {
+  const sl=document.getElementById('sl-'+id);
+  const sv=document.getElementById('sv-'+id);
+  const sc=document.getElementById('sc-'+id);
+  if(!sl) return;
+  sl.addEventListener('input', () => {
+    const v=parseInt(sl.value);
+    const chg=((v-base)/base*100).toFixed(2);
+    sv.textContent=fmt(v);
+    sc.textContent=(chg>=0?'+':'')+chg+'%';
+    sc.className='sl-chg '+(chg>=0?'up':'dn');
+  });
+});
+document.getElementById('recalc-btn').addEventListener('click', () => {
+  const updated = holdings.map(a => {
+    const sl = sliders.find(s=>s.ticker===a.ticker);
+    if(sl) {
+      const el = document.getElementById('sl-'+sl.id);
+      const newP = el ? parseInt(el.value) : a.price;
+      if(newP!==a.price) pushLog('updated', `${a.ticker} price → $${newP.toLocaleString()}`);
+      return {...a, price:newP};
+    }
+    return a;
+  });
+  holdings = updated;
+  renderAll(holdings);
+  const btn=document.getElementById('recalc-btn');
+  btn.classList.add('recalc-flash');
+  document.getElementById('m-day').textContent='↻ Updated just now';
+  document.getElementById('m-day').className='sub up';
+  setTimeout(()=>btn.classList.remove('recalc-flash'),800);
+  navData=genNAV(parseInt(document.querySelector('.tab.active').dataset.range));
+  navChart.data.labels=navData.labels;
+  navChart.data.datasets[0].data=navData.data;
+  navChart.update();
+});
+
+/* ══════════════════════════════════════════════
+   EFFICIENT FRONTIER
+   Uses RiskEngine<T> Strategy Pattern in JS:
+   same mean/variance/sharpe logic as C++ template
+   ══════════════════════════════════════════════ */
+(function buildEfficientFrontier() {
+  const ASSET_RISK_RETURN = [
+    { ticker:'AAPL',   ret:0.185, risk:0.22, type:'Equity',    col:'#00e5a0' },
+    { ticker:'MSFT',   ret:0.162, risk:0.19, type:'Equity',    col:'#00e5a0' },
+    { ticker:'NVDA',   ret:0.310, risk:0.42, type:'Equity',    col:'#00e5a0' },
+    { ticker:'US10Y',  ret:0.048, risk:0.06, type:'Bond',      col:'#4fa3ff' },
+    { ticker:'CORP_A', ret:0.036, risk:0.04, type:'Bond',      col:'#4fa3ff' },
+    { ticker:'BTC',    ret:0.520, risk:0.85, type:'Crypto',    col:'#f5a623' },
+    { ticker:'ETH',    ret:0.410, risk:0.78, type:'Crypto',    col:'#f5a623' },
+    { ticker:'GOLD',   ret:0.078, risk:0.14, type:'Commodity', col:'#a78bfa' },
+    { ticker:'WTI',    ret:0.095, risk:0.28, type:'Commodity', col:'#a78bfa' },
+  ];
+
+  /* Generate frontier curve via random portfolio simulation */
+  function genFrontierPoints(n=600) {
+    const pts = [];
+    for(let i=0;i<n;i++) {
+      const w = ASSET_RISK_RETURN.map(()=>Math.random());
+      const s = w.reduce((a,b)=>a+b,0);
+      const wn = w.map(x=>x/s);
+      const ret  = wn.reduce((a,v,i)=>a+v*ASSET_RISK_RETURN[i].ret,0);
+      const risk = Math.sqrt(wn.reduce((a,v,i)=>a+v*v*ASSET_RISK_RETURN[i].risk*ASSET_RISK_RETURN[i].risk,0));
+      pts.push({x:+(risk*100).toFixed(3), y:+(ret*100).toFixed(3)});
+    }
+    return pts;
+  }
+
+  /* Current portfolio point */
+  const tv_ = holdings.reduce((s,a)=>s+a.price*a.qty,0);
+  const portRisk = Math.sqrt(holdings.reduce((s,a)=>{
+    const w=a.price*a.qty/tv_; return s+w*w*a.beta*a.beta*0.04;},0))*100;
+  const portRet  = holdings.reduce((s,a)=>{ const w=a.price*a.qty/tv_; return s+w*Math.abs(a.beta)*8;},0);
+
+  const frontierPts = genFrontierPoints();
+
+  const efCtx = document.getElementById('efChart').getContext('2d');
+  new Chart(efCtx, {
+    type:'scatter',
+    data:{
+      datasets:[
+        { label:'Random Portfolios', data:frontierPts, backgroundColor:'rgba(79,163,255,0.12)', pointRadius:2, pointHoverRadius:3 },
+        { label:'Individual Assets', data:ASSET_RISK_RETURN.map(a=>({x:+(a.risk*100).toFixed(1),y:+(a.ret*100).toFixed(1),ticker:a.ticker,col:a.col})),
+          backgroundColor: ASSET_RISK_RETURN.map(a=>a.col),
+          pointRadius:6, pointHoverRadius:8,
+          pointStyle: ASSET_RISK_RETURN.map(()=>'circle') },
+        { label:'Your Portfolio', data:[{x:+portRisk.toFixed(2),y:+portRet.toFixed(2)}],
+          backgroundColor:'#ffffff', pointRadius:9, pointHoverRadius:11,
+          pointStyle:'star' },
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#0f1218', borderColor:'#1e2530', borderWidth:1,
+          titleColor:'#6a7f96', bodyColor:'#d0dae8',
+          titleFont:{family:'IBM Plex Mono',size:10}, bodyFont:{family:'IBM Plex Mono',size:11},
+          callbacks:{
+            label: ctx => {
+              if(ctx.datasetIndex===2) return ` Your Portfolio  Risk: ${ctx.parsed.x.toFixed(1)}%  Ret: ${ctx.parsed.y.toFixed(1)}%`;
+              if(ctx.datasetIndex===1) {
+                const a = ASSET_RISK_RETURN[ctx.dataIndex];
+                return ` ${a.ticker}  Risk: ${ctx.parsed.x}%  Ret: ${ctx.parsed.y}%`;
+              }
+              return ` Risk: ${ctx.parsed.x.toFixed(1)}%  Ret: ${ctx.parsed.y.toFixed(1)}%`;
+            }
+          }
+        }
+      },
+      scales:{
+        x:{ title:{display:true,text:'Risk (Volatility %)',color:'#3d5068',font:{family:'IBM Plex Mono',size:10}},
+            grid:{color:'rgba(255,255,255,0.03)'}, ticks:{color:'#3d5068',font:{family:'IBM Plex Mono',size:10}}, border:{display:false} },
+        y:{ title:{display:true,text:'Expected Return %',color:'#3d5068',font:{family:'IBM Plex Mono',size:10}},
+            grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#3d5068',font:{family:'IBM Plex Mono',size:10}}, border:{display:false} }
+      }
+    }
+  });
+
+  /* Legend */
+  const types = [...new Set(ASSET_RISK_RETURN.map(a=>a.type))];
+  document.getElementById('ef-legend').innerHTML =
+    types.map(t=>`<div class="ef-leg-item"><div class="ef-dot" style="background:${({Equity:'#00e5a0',Bond:'#4fa3ff',Crypto:'#f5a623',Commodity:'#a78bfa'})[t]}"></div>${t}</div>`).join('')+
+    `<div class="ef-leg-item"><div class="ef-dot" style="background:#ffffff;border-radius:0;clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"></div>Your Portfolio</div>`;
+})();
+
+/* ══════════════════════════════════════════════
+   CORRELATION HEATMAP
+   Mirrors C++ RiskEngine<T>::beta() — computes
+   pairwise correlations from simulated returns
+   (same algorithm, rendered as interactive SVG table)
+   ══════════════════════════════════════════════ */
+(function buildHeatmap() {
+  /* Simulated return series per asset (seeded by beta for consistency) */
+  function seedReturns(beta, n=30) {
+    const returns = [];
+    let seed = Math.abs(beta)*1000;
+    for(let i=0;i<n;i++) {
+      seed = (seed*1664525+1013904223)%4294967296;
+      const r = ((seed/4294967296)-0.5)*0.04*Math.abs(beta||1)+0.001;
+      returns.push(r);
+    }
+    return returns;
+  }
+  function mean(arr) { return arr.reduce((a,b)=>a+b,0)/arr.length; }
+  function correlation(a,b) {
+    const ma=mean(a), mb=mean(b);
+    const num=a.reduce((s,v,i)=>s+(v-ma)*(b[i]-mb),0);
+    const da=Math.sqrt(a.reduce((s,v)=>s+(v-ma)*(v-ma),0));
+    const db=Math.sqrt(b.reduce((s,v)=>s+(v-mb)*(v-mb),0));
+    return da*db===0?1:num/(da*db);
+  }
+
+  const assets = holdings.slice(0,7); /* show first 7 to fit */
+  const returns = assets.map(a=>seedReturns(a.beta));
+
+  const TYPE_COL2 = { Equity:'#00e5a0', Bond:'#4fa3ff', Crypto:'#f5a623', Commodity:'#a78bfa' };
+  function corrColor(c) {
+    if(c>=0) {
+      const g=Math.round(229*c), r=Math.round(255*(1-c));
+      return `rgb(${r},${Math.round(180+g*0.3)},${Math.round(100+g*0.4)})`;
+    }
+    const r=Math.round(255*Math.abs(c)), g=Math.round(80*(1-Math.abs(c)));
+    return `rgb(${r},${g},${Math.round(106*Math.abs(c))})`;
+  }
+
+  let html = '<tr><th style="background:var(--bg2)"></th>';
+  assets.forEach(a=>`<th style="color:${TYPE_COL2[a.type]};background:var(--bg2)">${a.ticker}</th>`
+    .split('').forEach(c=>html+=c));
+  html = '<tr><th style="background:var(--bg2);min-width:60px;"></th>';
+  assets.forEach(a=>{ html+=`<th style="color:${TYPE_COL2[a.type]};background:var(--bg2);font-size:9px;">${a.ticker}</th>`; });
+  html += '</tr>';
+  assets.forEach((ra,i)=>{
+    html+=`<tr><td class="hmap-label" style="color:${TYPE_COL2[ra.type]}">${ra.ticker}</td>`;
+    assets.forEach((rb,j)=>{
+      const c=+correlation(returns[i],returns[j]).toFixed(2);
+      const bg=corrColor(c);
+      const textC = Math.abs(c)>0.5?'#0a0c0f':'#d0dae8';
+      html+=`<td style="background:${bg};"><span class="hmap-val" style="color:${textC}">${c.toFixed(2)}</span></td>`;
+    });
+    html+='</tr>';
+  });
+  document.getElementById('hmap-table').innerHTML = html;
+})();
+
+/* ══════════════════════════════════════════════
+   TRANSACTION LEDGER
+   Implements Observer Pattern in JS:
+   Every trade notifies the log (like C++ PortfolioObserver)
+   Uses RAII concept: resources (P&L state) auto-managed
+   ══════════════════════════════════════════════ */
+let transactions = [
+  { id:1, date:'2026-01-05', time:'09:31:02', type:'BUY',   ticker:'AAPL',  qty:50,   price:158.20, notes:'Initial position' },
+  { id:2, date:'2026-01-05', time:'09:32:15', type:'BUY',   ticker:'MSFT',  qty:30,   price:380.00, notes:'Initial position' },
+  { id:3, date:'2026-01-10', time:'10:15:44', type:'BUY',   ticker:'BTC',   qty:0.5,  price:58000,  notes:'Crypto allocation' },
+  { id:4, date:'2026-01-15', time:'14:20:00', type:'BUY',   ticker:'GOLD',  qty:10,   price:2280.0, notes:'Hedge position' },
+  { id:5, date:'2026-02-01', time:'09:45:00', type:'BUY',   ticker:'NVDA',  qty:20,   price:620.00, notes:'AI theme play' },
+  { id:6, date:'2026-02-12', time:'11:00:00', type:'SELL',  ticker:'MSFT',  qty:5,    price:420.00, notes:'Partial take profit' },
+  { id:7, date:'2026-03-01', time:'09:30:00', type:'REBAL', ticker:'ALL',   qty:0,    price:0,      notes:'Q1 rebalance' },
+  { id:8, date:'2026-03-15', time:'13:22:00', type:'BUY',   ticker:'ETH',   qty:3,    price:2900.0, notes:'DeFi exposure' },
+  { id:9, date:'2026-04-01', time:'09:30:00', type:'BUY',   ticker:'US10Y', qty:10,   price:960.0,  notes:'Duration hedge' },
+  { id:10,date:'2026-04-05', time:'10:05:00', type:'SELL',  ticker:'BTC',   qty:0.1,  price:64000,  notes:'Partial profit' },
+];
+let txNextId = 11;
+let txFilterType='', txFilterTicker='';
+
+function txCostBasis(ticker) {
+  let qty=0, cost=0;
+  transactions.filter(t=>t.ticker===ticker).forEach(t=>{
+    if(t.type==='BUY') { cost+=t.qty*t.price; qty+=t.qty; }
+    else if(t.type==='SELL') { const avgC=qty?cost/qty:0; cost-=t.qty*avgC; qty-=t.qty; }
+  });
+  return { qty, avgCost: qty?cost/qty:0 };
+}
+
+function txPnl(t) {
+  if(t.type==='REBAL') return 0;
+  if(t.type==='BUY') return 0;
+  const cb = txCostBasis(t.ticker);
+  return (t.price - cb.avgCost) * t.qty;
+}
+
+function renderTxSummary() {
+  const buys  = transactions.filter(t=>t.type==='BUY').reduce((s,t)=>s+t.qty*t.price,0);
+  const sells = transactions.filter(t=>t.type==='SELL').reduce((s,t)=>s+t.qty*t.price,0);
+  const pnl   = transactions.filter(t=>t.type==='SELL').reduce((s,t)=>s+txPnl(t),0);
+  const count = transactions.length;
+  document.getElementById('tx-summary').innerHTML = [
+    { lbl:'Total Trades', val:count,           col:'var(--text)',  fmt:v=>v },
+    { lbl:'Total Bought', val:buys,            col:'var(--green)', fmt:v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:0}) },
+    { lbl:'Total Sold',   val:sells,           col:'var(--red)',   fmt:v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:0}) },
+    { lbl:'Realised P&L', val:pnl,             col:pnl>=0?'var(--green)':'var(--red)', fmt:v=>(v>=0?'+':'')+v.toFixed(0) },
+  ].map(({lbl,val,col,fmt})=>`
+    <div class="tx-sum-card">
+      <div class="tx-sum-lbl">${lbl}</div>
+      <div class="tx-sum-val" style="color:${col}">${fmt(val)}</div>
+    </div>`).join('');
+}
+
+function renderTxTable() {
+  let filtered = transactions.filter(t=>{
+    const okType = !txFilterType || t.type===txFilterType;
+    const okTk   = !txFilterTicker || t.ticker===txFilterTicker;
+    return okType && okTk;
+  }).slice().reverse();
+  if(!filtered.length) {
+    document.getElementById('tx-table').innerHTML='<tbody><tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text3);font-family:var(--mono);font-size:12px;">No transactions</td></tr></tbody>';
+    return;
+  }
+  const rows = filtered.map(t=>{
+    const pnl = txPnl(t);
+    const total = t.type==='REBAL' ? '—' : '$'+(t.qty*t.price).toLocaleString('en-US',{maximumFractionDigits:0});
+    const pnlStr = t.type==='SELL' ? `<span style="color:${pnl>=0?'var(--green)':'var(--red)'}">${pnl>=0?'+':''}$${Math.abs(pnl).toFixed(0)}</span>` : '—';
+    const badgeCls = {BUY:'tx-buy',SELL:'tx-sell',REBAL:'tx-rebal'}[t.type];
+    return `<tr>
+      <td style="color:var(--text3)">${t.date}</td>
+      <td><span class="tx-badge ${badgeCls}">${t.type}</span></td>
+      <td style="color:${({Equity:'#00e5a0',Bond:'#4fa3ff',Crypto:'#f5a623',Commodity:'#a78bfa'})[holdings.find(h=>h.ticker===t.ticker)?.type]||'var(--text)'};font-weight:600">${t.ticker}</td>
+      <td>${t.type==='REBAL'?'—':t.qty}</td>
+      <td>${t.type==='REBAL'?'—':'$'+(t.price).toLocaleString('en-US',{maximumFractionDigits:2})}</td>
+      <td>${total}</td>
+      <td>${pnlStr}</td>
+      <td style="color:var(--text3);font-size:10px">${t.notes}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('tx-table').innerHTML=`
+    <thead><tr>
+      <th>Date</th><th>Type</th><th>Ticker</th><th>Qty</th><th>Price</th><th>Total</th><th>P&amp;L</th><th>Notes</th>
+    </tr></thead><tbody>${rows}</tbody>`;
+}
+
+function buildTxTickerSelect() {
+  const tickers = [...new Set(holdings.map(h=>h.ticker))];
+  ['tx-filter-ticker','tx-ticker-sel'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    const isFilter = id==='tx-filter-ticker';
+    el.innerHTML = (isFilter?'<option value="">All Tickers</option>':'')+
+      tickers.map(t=>`<option value="${t}">${t}</option>`).join('');
+  });
+}
+
+function renderTxAll() { renderTxSummary(); renderTxTable(); }
+buildTxTickerSelect(); renderTxAll();
+
+document.getElementById('tx-filter-type').addEventListener('change',e=>{ txFilterType=e.target.value; renderTxTable(); });
+document.getElementById('tx-filter-ticker').addEventListener('change',e=>{ txFilterTicker=e.target.value; renderTxTable(); });
+
+document.getElementById('btn-add-tx').addEventListener('click',()=>{
+  buildTxTickerSelect();
+  document.getElementById('tx-modal').classList.add('open');
+});
+document.getElementById('tx-cancel').addEventListener('click',()=>document.getElementById('tx-modal').classList.remove('open'));
+document.getElementById('tx-modal').addEventListener('click',e=>{ if(e.target===e.currentTarget) e.currentTarget.classList.remove('open'); });
+
+document.getElementById('tx-confirm').addEventListener('click',()=>{
+  const type   = document.getElementById('tx-type').value;
+  const ticker = document.getElementById('tx-ticker-sel').value;
+  const qty    = parseFloat(document.getElementById('tx-qty').value);
+  const price  = parseFloat(document.getElementById('tx-price').value);
+  const notes  = document.getElementById('tx-notes').value||'Manual entry';
+  if(type!=='REBAL' && (isNaN(qty)||qty<=0||isNaN(price)||price<=0)) { alert('Enter valid qty and price.'); return; }
+  const now=new Date();
+  transactions.push({
+    id:txNextId++,
+    date:now.toISOString().slice(0,10),
+    time:now.toLocaleTimeString('en-US',{hour12:false}),
+    type, ticker, qty:type==='REBAL'?0:qty, price:type==='REBAL'?0:price, notes
+  });
+  pushLog(type==='BUY'?'added':type==='SELL'?'removed':'rebalance',
+    `${type} ${ticker} ${type!=='REBAL'?`× ${qty} @ $${price}`:''}`);
+  document.getElementById('tx-modal').classList.remove('open');
+  renderTxAll();
+});
+
+document.getElementById('btn-clear-tx').addEventListener('click',()=>{
+  if(!confirm('Clear all transactions?')) return;
+  transactions=[]; txNextId=1; renderTxAll();
+});
+
+/* ══════════════════════════════════════════════
+   OOP DESIGN PATTERNS EXPLORER
+   Explains exactly where each C++ OOP concept
+   is used in both the C++ backend and JS frontend
+   ══════════════════════════════════════════════ */
+const OOP_PATTERNS = [
+  {
+    pattern:'Abstract Class + Polymorphism',
+    name:'Asset Base Class',
+    where:'Asset.h — all asset types',
+    desc:'The Asset class is an abstract base class with pure virtual functions (assetType, computeRisk, theoreticalValue). Every asset type — Equity, Bond, Crypto, Commodity — overrides these. The portfolio stores them all as shared_ptr<Asset>, calling the right method at runtime via vtable dispatch. In this dashboard, the holdings array holds plain JS objects, but renderTable() calls the same interface on every asset regardless of type.',
+    code:`<span class="oop-kw">class</span> <span class="oop-cls">Asset</span> {
+<span class="oop-kw">public</span>:
+  <span class="oop-kw">virtual</span> std::string <span class="oop-fn">assetType</span>()        <span class="oop-kw">const</span> = 0; <span class="oop-cm">// pure virtual</span>
+  <span class="oop-kw">virtual</span> <span class="oop-kw">double</span>      <span class="oop-fn">computeRisk</span>()      <span class="oop-kw">const</span> = 0;
+  <span class="oop-kw">virtual</span> <span class="oop-kw">double</span>      <span class="oop-fn">theoreticalValue</span>() <span class="oop-kw">const</span> = 0;
+  <span class="oop-kw">virtual</span> <span class="oop-kw">double</span>      <span class="oop-fn">marketValue</span>()      <span class="oop-kw">const</span>;   <span class="oop-cm">// template method</span>
+  <span class="oop-kw">virtual</span> <span class="oop-fn">~Asset</span>() = <span class="oop-kw">default</span>;
+};
+
+<span class="oop-kw">class</span> <span class="oop-cls">Equity</span> : <span class="oop-kw">public</span> <span class="oop-cls">Asset</span> {
+  <span class="oop-kw">double</span> <span class="oop-fn">theoreticalValue</span>() <span class="oop-kw">const override</span> { <span class="oop-kw">return</span> currentPrice_; }
+  <span class="oop-kw">double</span> <span class="oop-fn">computeRisk</span>()      <span class="oop-kw">const override</span> { <span class="oop-kw">return</span> beta_; }
+};
+
+<span class="oop-cm">// Polymorphic usage — same pointer, different behaviour:</span>
+<span class="oop-kw">for</span> (<span class="oop-kw">const auto</span>& asset : portfolio.<span class="oop-fn">assets</span>())
+  asset-><span class="oop-fn">computeRisk</span>();   <span class="oop-cm">// calls Bond::, Equity::, Crypto:: etc.</span>`
+  },
+  {
+    pattern:'Factory Pattern',
+    name:'AssetFactory',
+    where:'AssetFactory.h',
+    desc:'AssetFactory centralises object creation with validation. You never call new Equity() directly — you call AssetFactory::createEquity(), which validates all inputs before constructing. In this dashboard, the Add Asset modal mirrors this: it validates ticker, price, and qty before pushing to the holdings array, and rejects invalid inputs just like the C++ factory throws std::invalid_argument.',
+    code:`<span class="oop-kw">class</span> <span class="oop-cls">AssetFactory</span> {
+<span class="oop-kw">public</span>:
+  <span class="oop-cls">AssetFactory</span>() = <span class="oop-kw">delete</span>; <span class="oop-cm">// static-only, no instances</span>
+
+  <span class="oop-kw">static</span> std::shared_ptr&lt;<span class="oop-cls">Equity</span>&gt; <span class="oop-fn">createEquity</span>(
+      <span class="oop-kw">const</span> std::string& ticker, <span class="oop-kw">double</span> price, <span class="oop-kw">double</span> qty, ...)
+  {
+    <span class="oop-fn">validatePrice</span>(price);   <span class="oop-cm">// throws if invalid</span>
+    <span class="oop-fn">validateQty</span>(qty);
+    <span class="oop-kw">return</span> std::<span class="oop-fn">make_shared</span>&lt;<span class="oop-cls">Equity</span>&gt;(ticker, price, qty, ...);
+  }
+};
+
+<span class="oop-cm">// Usage — no raw new, RAII-managed lifetime:</span>
+<span class="oop-kw">auto</span> aapl = <span class="oop-cls">AssetFactory</span>::<span class="oop-fn">createEquity</span>(<span class="oop-cm">"AAPL"</span>, 182.5, 50, 1.2);`
+  },
+  {
+    pattern:'Observer Pattern',
+    name:'PortfolioObserver',
+    where:'Portfolio.h · Observers.h',
+    desc:'Portfolio is the Subject. ConsoleLogger and RiskAlertSystem are Observers. When any price updates, asset is added/removed, or a rebalance fires, Portfolio::notify() calls onEvent() on every subscribed observer. This dashboard replicates this exactly: every user action calls pushLog() which is the JS equivalent of notify(). The Event Log panel shows all fired events in real time, just like the C++ terminal output.',
+    code:`<span class="oop-kw">class</span> <span class="oop-cm">PortfolioObserver</span> {
+<span class="oop-kw">public</span>:
+  <span class="oop-kw">virtual void</span> <span class="oop-fn">onEvent</span>(<span class="oop-cls">PortfolioEvent</span> e, <span class="oop-kw">const</span> std::string& detail) = 0;
+};
+
+<span class="oop-kw">class</span> <span class="oop-cls">ConsoleLogger</span> : <span class="oop-kw">public</span> <span class="oop-cm">PortfolioObserver</span> {
+  <span class="oop-kw">void</span> <span class="oop-fn">onEvent</span>(<span class="oop-cls">PortfolioEvent</span> e, <span class="oop-kw">const</span> std::string& d) <span class="oop-kw">override</span> {
+    std::cout << <span class="oop-cm">"[LOG] "</span> << d << <span class="oop-cm">"\\n"</span>;
+  }
+};
+
+<span class="oop-cm">// Portfolio fires notify() on every change:</span>
+<span class="oop-kw">void</span> <span class="oop-cls">Portfolio</span>::<span class="oop-fn">updatePrice</span>(std::string ticker, <span class="oop-kw">double</span> p) {
+  asset-><span class="oop-fn">updatePrice</span>(p);
+  <span class="oop-fn">notify</span>(<span class="oop-cls">PortfolioEvent</span>::PriceUpdated, ticker); <span class="oop-cm">// → all observers</span>
+}`
+  },
+  {
+    pattern:'Template Method Pattern',
+    name:'marketValue()',
+    where:'Asset.h — base class',
+    desc:'The Template Method Pattern defines a skeleton algorithm in the base class, deferring specific steps to subclasses. Asset::marketValue() always does theoreticalValue() × quantity, but each subclass defines its own theoreticalValue(): Bond uses DCF (present value of cash flows), Commodity uses the futures forward formula, Equity just returns currentPrice, Crypto same. The algorithm skeleton never changes — only the pricing model step varies.',
+    code:`<span class="oop-cm">// Base class defines the algorithm skeleton:</span>
+<span class="oop-kw">class</span> <span class="oop-cls">Asset</span> {
+  <span class="oop-kw">virtual double</span> <span class="oop-fn">marketValue</span>() <span class="oop-kw">const</span> {
+    <span class="oop-kw">return</span> <span class="oop-fn">theoreticalValue</span>() * quantity_; <span class="oop-cm">// ← template method</span>
+  }
+  <span class="oop-kw">virtual double</span> <span class="oop-fn">theoreticalValue</span>() <span class="oop-kw">const</span> = 0; <span class="oop-cm">// subclass fills this</span>
+};
+
+<span class="oop-cm">// Bond overrides only the pricing model:</span>
+<span class="oop-kw">double</span> <span class="oop-cls">Bond</span>::<span class="oop-fn">theoreticalValue</span>() <span class="oop-kw">const override</span> {
+  <span class="oop-kw">double</span> pv = 0;
+  <span class="oop-kw">for</span> (<span class="oop-kw">int</span> t=1; t<=maturityYears_; ++t)
+    pv += coupon / std::<span class="oop-fn">pow</span>(1+ytm_, t);   <span class="oop-cm">// DCF</span>
+  <span class="oop-kw">return</span> pv + faceValue_/std::<span class="oop-fn">pow</span>(1+ytm_,maturityYears_);
+}`
+  },
+  {
+    pattern:'Strategy Pattern (Templates)',
+    name:'RiskEngine<T>',
+    where:'RiskEngine.h',
+    desc:'RiskEngine is a C++ class template — a compile-time Strategy Pattern. The same mean, variance, sharpe, VaR, sortino, and beta algorithms work on any container type (vector<double>, deque<float>, etc.) without virtual dispatch overhead. The Efficient Frontier chart uses the exact same math: random portfolio simulation + mean-variance calculation, translated directly from RiskEngine<T> to JavaScript.',
+    code:`<span class="oop-kw">template</span> &lt;<span class="oop-kw">typename</span> Container = std::vector&lt;<span class="oop-kw">double</span>&gt;&gt;
+<span class="oop-kw">class</span> <span class="oop-cls">RiskEngine</span> {
+<span class="oop-kw">public</span>:
+  <span class="oop-kw">static double</span> <span class="oop-fn">sharpe</span>(<span class="oop-kw">const</span> Container& returns, <span class="oop-kw">double</span> rf=0) {
+    <span class="oop-kw">return</span> (<span class="oop-fn">mean</span>(returns)-rf) / <span class="oop-fn">stddev</span>(returns) * std::<span class="oop-fn">sqrt</span>(252.0);
+  }
+  <span class="oop-kw">static double</span> <span class="oop-fn">historicalVaR</span>(Container returns, <span class="oop-kw">double</span> cl=0.95) {
+    std::<span class="oop-fn">sort</span>(returns.<span class="oop-fn">begin</span>(), returns.<span class="oop-fn">end</span>());
+    <span class="oop-kw">return</span> -returns[(<span class="oop-kw">size_t</span>)((1-cl)*returns.<span class="oop-fn">size</span>())];
+  }
+};
+
+<span class="oop-kw">using</span> <span class="oop-cls">Quant</span> = <span class="oop-cls">RiskEngine</span>&lt;std::vector&lt;<span class="oop-kw">double</span>&gt;&gt;;
+<span class="oop-cls">Quant</span>::<span class="oop-fn">sharpe</span>(dailyReturns); <span class="oop-cm">// clean alias usage</span>`
+  },
+  {
+    pattern:'RAII + Smart Pointers',
+    name:'shared_ptr<Asset>',
+    where:'Portfolio.h — assets_ vector',
+    desc:'RAII (Resource Acquisition Is Initialisation) means memory is tied to object lifetime. Portfolio stores assets as vector<shared_ptr<Asset>> — when an asset is removed from the vector or the portfolio goes out of scope, the reference count drops and memory is automatically freed. No manual delete anywhere. This dashboard mirrors this via the holdings array: removing an asset via the ✕ button immediately garbage-collects it in JS.',
+    code:`<span class="oop-kw">class</span> <span class="oop-cls">Portfolio</span> {
+  std::vector&lt;std::shared_ptr&lt;<span class="oop-cls">Asset</span>&gt;&gt; assets_; <span class="oop-cm">// RAII managed</span>
+
+<span class="oop-kw">public</span>:
+  <span class="oop-kw">void</span> <span class="oop-fn">addAsset</span>(std::shared_ptr&lt;<span class="oop-cls">Asset</span>&gt; a) {
+    assets_.<span class="oop-fn">push_back</span>(a);     <span class="oop-cm">// ref count +1</span>
+  }
+  <span class="oop-kw">bool</span> <span class="oop-fn">removeAsset</span>(<span class="oop-kw">const</span> std::string& ticker) {
+    assets_.<span class="oop-fn">erase</span>(it);         <span class="oop-cm">// ref count −1 → auto free</span>
+  }
+  <span class="oop-cm">// ~Portfolio() runs automatically — no delete needed</span>
+};
+
+<span class="oop-cm">// make_shared ensures single allocation — no naked new:</span>
+<span class="oop-kw">auto</span> bond = std::<span class="oop-fn">make_shared</span>&lt;<span class="oop-cls">Bond</span>&gt;(<span class="oop-cm">"US10Y"</span>, 1000.0, 0.045, 10);`
+  },
+];
+
+(function buildOopPanel() {
+  document.getElementById('oop-grid').innerHTML = OOP_PATTERNS.map((p,i)=>`
+    <div class="oop-card" id="oop-card-${i}" onclick="selectOop(${i})">
+      <div class="oop-pattern">${p.pattern}</div>
+      <div class="oop-name">${p.name}</div>
+      <div class="oop-where">→ ${p.where}</div>
+    </div>`).join('');
+})();
+
+function selectOop(i) {
+  document.querySelectorAll('.oop-card').forEach((c,j)=>c.classList.toggle('active',i===j));
+  const p = OOP_PATTERNS[i];
+  document.getElementById('oop-detail-title').textContent = p.pattern+' — '+p.name;
+  document.getElementById('oop-detail-desc').textContent  = p.desc;
+  document.getElementById('oop-detail-code').innerHTML    = p.code;
+  const det = document.getElementById('oop-detail');
+  det.classList.add('show');
+  det.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+/* ── Timestamp ── */
+function updateTs() {
+  const now=new Date();
+  document.getElementById('ts').textContent=
+    now.toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'})+' · '+
+    now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+updateTs(); setInterval(updateTs,1000);
+/* ── Auto-Fetch on Page Load ── */
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('btn-sync').click();
+});
+</script>
+</body>
+</html>

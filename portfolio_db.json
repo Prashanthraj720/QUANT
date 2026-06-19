@@ -1,0 +1,3 @@
+{"beta":1.0,"name":"AMZN (Restored)","price":250.56,"qty":10.0,"ticker":"AMZN","type":"Equity"}
+{"action":"BUY","beta":1,"name":"BTCOIN","price":75157.2,"qty":0.12,"ticker":"BTC","type":"Crypto"}
+{"action":"BUY","beta":1,"name":"Gold","price":47.27,"qty":23,"ticker":"GOLD","type":"Commodity"}
